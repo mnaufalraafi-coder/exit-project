@@ -1,0 +1,42 @@
+{
+  "tabs": ["buy", "sell"],
+  "items": [
+    {
+      "id": "r1",
+      "title": "Ambil Alih Posisi UMKM",
+      "tenorMonths": 12,
+      "amount": 75000000,
+      "status": "Menunggu",
+      "instrument": "P2P Lending",
+      "tab": "buy"
+    },
+    {
+      "id": "r2",
+      "title": "Ambil Alih Proyek Infrastruktur",
+      "tenorMonths": 18,
+      "amount": 120000000,
+      "status": "Disetujui",
+      "instrument": "SCF",
+      "tab": "buy"
+    },
+    {
+      "id": "r3",
+      "title": "Ambil Alih Modal Kerja",
+      "tenorMonths": 9,
+      "amount": 50000000,
+      "status": "Ditolak",
+      "instrument": "P2P Lending",
+      "tab": "buy"
+    },
+    {
+      "id": "r4",
+      "title": "Pengalihan Posisi Bahan Baku",
+      "tenorMonths": 12,
+      "amount": 65000000,
+      "status": "Menunggu",
+      "instrument": "P2P Lending",
+      "tab": "sell"
+    }
+  ],
+  "statusEnum": ["Menunggu", "Disetujui", "Ditolak"]
+}

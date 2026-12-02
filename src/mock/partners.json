@@ -1,0 +1,33 @@
+{
+  "items": [
+    {
+      "id": "p1",
+      "name": "Mitra A",
+      "type": "P2P Lending",
+      "badge": "Mitra Simulasi",
+      "description": "Platform pembiayaan produktif UMKM dengan proses seleksi dan pemantauan berkala."
+    },
+    {
+      "id": "p2",
+      "name": "Mitra B",
+      "type": "P2P Lending",
+      "badge": "Mitra Simulasi",
+      "description": "Penyelenggara pendanaan modal kerja sektor perdagangan dan rantai pasok."
+    },
+    {
+      "id": "p3",
+      "name": "Mitra C",
+      "type": "SCF",
+      "badge": "Mitra Simulasi",
+      "description": "Platform urun dana efek bersifat utang dan ekuitas untuk ekspansi bisnis."
+    },
+    {
+      "id": "p4",
+      "name": "Mitra D",
+      "type": "P2P Lending",
+      "badge": "Mitra Simulasi",
+      "description": "Mitra pembiayaan sektor pertanian dan logistik berbasis data simulasi."
+    }
+  ],
+  "catatan": "Nama merek asli di mockup JANGAN dipakai tanpa izin. Pakai placeholder dan jangan menampilkan badge 'Mitra Resmi' sebelum ada kerja sama resmi."
+}

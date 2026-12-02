@@ -1,13 +1,64 @@
 {
+  "steps": [
+    {
+      "id": 1,
+      "name": "personalInformation",
+      "title": "Buat Akun EXIT",
+      "fields": [
+        "fullName",
+        "email",
+        "phone"
+      ],
+      "action": "continue"
+    },
+    {
+      "id": 2,
+      "name": "verificationAndSecurity",
+      "title": "Verifikasi Akun EXIT",
+      "fields": [
+        "otp",
+        "ktp",
+        "password",
+        "agreeTerms"
+      ],
+      "action": "register"
+    }
+  ],
   "fields": [
     "fullName",
     "email",
     "phone",
+    "otp",
+    "ktp",
     "password",
     "agreeTerms"
   ],
   "rules": {
-    "password": "min 8, huruf+angka",
-    "phone": "awalan +62"
+    "fullName": "wajib diisi, minimal 3 karakter",
+    "email": "format email valid",
+    "phone": "awalan +62, nomor aktif",
+    "otp": "6 digit angka, wajib diverifikasi",
+    "ktp": "16 digit angka",
+    "password": "minimal 8 karakter, kombinasi huruf dan angka",
+    "agreeTerms": "wajib dicentang sebelum registrasi"
+  },
+  "otpConfig": {
+    "length": 6,
+    "type": "numeric",
+    "expiresIn": 300,
+    "resendCooldown": 60,
+    "maxAttempts": 3,
+    "verificationRequired": true,
+    "deliveryMethod": "phone"
+  },
+  "navigation": {
+    "onSuccess": {
+      "redirectTo": "/login",
+      "message": "Registrasi berhasil! Silakan login menggunakan akun Anda."
+    },
+    "onFailure": {
+      "redirectTo": null,
+      "message": "Registrasi gagal. Silakan periksa kembali data Anda."
+    }
   }
 }

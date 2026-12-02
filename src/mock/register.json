@@ -1,13 +1,159 @@
 {
+  "route": "/register",
+  "page": {
+    "title": "Buat Akun EXIT",
+    "subtitle": "Mulai perjalanan investasi Anda di EXIT.",
+    "layout": "two-column"
+  },
   "fields": [
     "fullName",
     "email",
     "phone",
+    "otp",
+    "ktp",
     "password",
     "agreeTerms"
   ],
+  "fieldConfig": {
+    "fullName": {
+      "label": "Nama Lengkap",
+      "type": "text",
+      "placeholder": "Masukkan nama lengkap",
+      "required": true
+    },
+    "email": {
+      "label": "Email",
+      "type": "email",
+      "placeholder": "Masukkan email aktif",
+      "required": true
+    },
+    "phone": {
+      "label": "Nomor Telepon",
+      "type": "tel",
+      "prefix": "+62",
+      "placeholder": "812-3456-7890",
+      "helper": "Contoh: 812-3456-7890",
+      "required": true
+    },
+    "otp": {
+      "label": "Kode OTP",
+      "type": "text",
+      "placeholder": "Masukkan 6 digit kode OTP",
+      "required": true,
+      "maxLength": 6,
+      "inputMode": "numeric",
+      "helper": "Masukkan kode OTP yang dikirim ke nomor telepon Anda",
+      "verificationRequired": true
+    },
+    "ktp": {
+      "label": "Nomor KTP (NIK)",
+      "type": "text",
+      "placeholder": "Masukkan 16 digit NIK",
+      "required": true,
+      "maxLength": 16,
+      "inputMode": "numeric",
+      "helper": "Masukkan nomor NIK sesuai KTP"
+    },
+    "password": {
+      "label": "Password",
+      "type": "password",
+      "placeholder": "Masukkan password",
+      "helper": "Minimal 8 karakter, kombinasi huruf dan angka",
+      "required": true,
+      "showToggle": true
+    }
+  },
   "rules": {
-    "password": "min 8, huruf+angka",
-    "phone": "awalan +62"
+    "fullName": "wajib diisi",
+    "email": "format email valid",
+    "phone": "awalan +62, nomor aktif",
+    "otp": "6 digit angka, wajib diverifikasi",
+    "ktp": "16 digit angka",
+    "password": "minimal 8 karakter, kombinasi huruf dan angka",
+    "agreeTerms": "wajib dicentang sebelum registrasi"
+  },
+  "otpConfig": {
+    "length": 6,
+    "type": "numeric",
+    "expiresIn": 300,
+    "resendCooldown": 60,
+    "maxAttempts": 3,
+    "verificationRequired": true,
+    "deliveryMethod": "phone",
+    "resendEnabled": true
+  },
+  "validation": {
+    "validateOnChange": true,
+    "validateOnBlur": true,
+    "showErrorPerField": true,
+    "showSuccessState": true,
+    "requireAllFields": true,
+    "requireTermsAgreement": true,
+    "disableSubmitUntilValid": true
+  },
+  "terms": {
+    "field": "agreeTerms",
+    "type": "checkbox",
+    "required": true,
+    "defaultValue": false,
+    "label": "Saya setuju dengan Syarat & Ketentuan dan Kebijakan Privasi EXIT.",
+    "links": {
+      "terms": "/terms",
+      "privacy": "/privacy"
+    }
+  },
+  "button": {
+    "id": "register-submit",
+    "label": "Daftar",
+    "type": "submit",
+    "style": "gold",
+    "fullWidth": true,
+    "disabledUntil": [
+      "fullName",
+      "email",
+      "phone",
+      "otp",
+      "ktp",
+      "password",
+      "agreeTerms"
+    ],
+    "loading": {
+      "enabled": true,
+      "label": "Memproses..."
+    }
+  },
+  "footer": {
+    "text": "Sudah punya akun?",
+    "linkLabel": "Masuk",
+    "route": "/login"
+  },
+  "navigation": {
+    "onSuccess": {
+      "redirectTo": "/login",
+      "message": "Registrasi berhasil! Silakan login menggunakan akun Anda."
+    },
+    "onFailure": {
+      "redirectTo": null,
+      "message": "Registrasi gagal. Silakan periksa kembali data Anda."
+    }
+  },
+  "design": {
+    "colors": {
+      "navy": "#0B2A4A",
+      "blue": "#2563EB",
+      "gold": "#F5B800",
+      "white": "#FFFFFF",
+      "gray": "#F3F4F6",
+      "error": "#EF4444",
+      "success": "#14B8A6"
+    },
+    "branding": {
+      "logo": true,
+      "leftPanel": true,
+      "rightPanel": true,
+      "accent": "gold"
+    },
+    "responsive": true,
+    "mobileLayout": "single-column"
   }
 }

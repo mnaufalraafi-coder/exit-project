@@ -1,0 +1,44 @@
+{
+  "tabs": ["sell", "follow"],
+  "items": [
+    {
+      "id": "of1",
+      "title": "Take-over Proyek UMKM",
+      "tenorMonths": 12,
+      "amount": 75000000,
+      "deltaPct": -2.1,
+      "status": "Menunggu",
+      "instrument": "P2P Lending",
+      "tab": "sell"
+    },
+    {
+      "id": "of2",
+      "title": "Take-over Proyek Logistik",
+      "tenorMonths": 18,
+      "amount": 100000000,
+      "status": "Disetujui",
+      "instrument": "SCF",
+      "tab": "sell"
+    },
+    {
+      "id": "of3",
+      "title": "Take-over Produksi",
+      "tenorMonths": 9,
+      "amount": 50000000,
+      "status": "Ditolak",
+      "instrument": "P2P Lending",
+      "tab": "sell"
+    },
+    {
+      "id": "of4",
+      "title": "Take-over Ekspansi Gerai F&B",
+      "tenorMonths": 18,
+      "amount": 85000000,
+      "deltaPct": -1.5,
+      "status": "Menunggu",
+      "instrument": "SCF",
+      "tab": "follow"
+    }
+  ],
+  "statusEnum": ["Menunggu", "Disetujui", "Ditolak"]
+}

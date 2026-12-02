@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "id": "a1",
+      "title": "Take-over Berhasil",
+      "at": "2026-11-10T14:32",
+      "amount": 100000000,
+      "status": "Selesai",
+      "instrument": "SCF"
+    },
+    {
+      "id": "a2",
+      "title": "Permintaan Take-over",
+      "at": "2026-11-09T16:30",
+      "amount": 50000000,
+      "status": "Dalam Proses",
+      "instrument": "P2P Lending"
+    },
+    {
+      "id": "a3",
+      "title": "Negosiasi",
+      "at": "2026-11-06T11:20",
+      "amount": 50000000,
+      "status": "Dibatalkan",
+      "instrument": "P2P Lending"
+    }
+  ]
+}

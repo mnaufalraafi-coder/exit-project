@@ -1,0 +1,24 @@
+{
+  "profile": {
+    "fullName": "Wiji Sejati Sukmoyadi",
+    "phone": "+62 812-3456-7899",
+    "email": "wiji.sejati@email.com",
+    "emailVerified": true,
+    "address": "Depok, Jawa Barat"
+  },
+  "verification": [
+    {
+      "label": "Verifikasi Identitas (KYC)",
+      "status": "Terverifikasi"
+    },
+    {
+      "label": "Verifikasi Rekening Bank",
+      "status": "Terverifikasi"
+    },
+    {
+      "label": "Verifikasi Investor",
+      "status": "Terverifikasi"
+    }
+  ],
+  "riskProfile": "Moderate (Menengah)"
+}
