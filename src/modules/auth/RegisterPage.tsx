@@ -7,95 +7,90 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  User,
+  Mail,
+  Phone,
+  Lock,
+  Eye,
+  EyeOff,
   ArrowLeft,
   ArrowRight,
-  ShieldCheck,
+  Upload,
+  Camera,
+  Check,
 } from "lucide-react";
 
 import AuthLayout from "./AuthLayout";
-import Input from "@/src/shared/components/Input";
-import Button from "@/src/shared/components/Button";
 import { authService } from "@/src/shared/services/authService";
 
-const DEMO_OTP = "123456";
+type Step = 1 | 2 | 3;
+type OtpMethod = "email" | "sms";
+
+const inputClass =
+  "w-full rounded-xl border border-[#E7DDCB] bg-[#FCFAF7] px-4 py-3 text-[#0B2A4A] outline-none transition focus:border-[#C9A348] focus:ring-2 focus:ring-[#C9A348]/20 disabled:opacity-60";
+
+const labelClass =
+  "mb-2 block text-sm font-semibold text-[#0B2A4A]";
+
+const occupations = [
+  "Pelajar/Mahasiswa",
+  "Karyawan Swasta",
+  "Pegawai Negeri",
+  "Wiraswasta",
+  "Profesional",
+  "Ibu Rumah Tangga",
+  "Lainnya",
+];
 
 export default function RegisterPage() {
   const router = useRouter();
 
   // STEP
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<Step>(1);
 
-  // STEP 1: DATA DIRI
+  // STEP 1 - DATA AKUN
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
 
-  // STEP 2: VERIFIKASI DAN KEAMANAN
+  // STEP 2 - OTP
+  const [otpMethod, setOtpMethod] = useState<OtpMethod>("email");
   const [otp, setOtp] = useState("");
-  const [ktp, setKtp] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [agreeTerms, setAgreeTerms] = useState(false);
-
-  // OTP STATES
   const [otpSent, setOtpSent] = useState(false);
   const [otpVerified, setOtpVerified] = useState(false);
-  const [otpRemaining, setOtpRemaining] = useState(300);
-  const [resendCountdown, setResendCountdown] = useState(0);
-  const [otpAttempts, setOtpAttempts] = useState(0);
-  const [otpMessage, setOtpMessage] = useState("");
+  const [otpCountdown, setOtpCountdown] = useState(0);
 
-  // UI STATES
+  // STEP 2 - PASSWORD
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] =
+    useState(false);
+
+  // STEP 3 - KYC
+  const [ktp, setKtp] = useState("");
+  const [ktpPhoto, setKtpPhoto] = useState<File | null>(null);
+  const [selfie, setSelfie] = useState<File | null>(null);
+  const [birthPlace, setBirthPlace] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [occupation, setOccupation] = useState("");
+  const [agreeTerms, setAgreeTerms] = useState(false);
+
+  // UI
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // VALIDATION
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-
-  const phoneNormalized = phone.replace(/[\s-]/g, "");
-  const phoneValid = /^\+62\d{9,13}$/.test(phoneNormalized);
-
-  const fullNameValid = fullName.trim().length >= 3;
-  const ktpValid = /^\d{16}$/.test(ktp);
-
-  const passwordValid =
-    /^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(password);
-
-  const confirmPasswordValid =
-    password.length > 0 && confirmPassword === password;
-
-  const stepOneValid =
-    fullNameValid && emailValid && phoneValid;
-
-  const stepTwoValid =
-    otpVerified &&
-    ktpValid &&
-    passwordValid &&
-    confirmPasswordValid &&
-    agreeTerms;
+  const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   // OTP COUNTDOWN
   useEffect(() => {
-    if (!otpSent) return;
+    if (otpCountdown <= 0) return;
 
-    const timer = window.setInterval(() => {
-      setOtpRemaining((prev) => Math.max(0, prev - 1));
-      setResendCountdown((prev) => Math.max(0, prev - 1));
+    const timer = window.setTimeout(() => {
+      setOtpCountdown((previous) => previous - 1);
     }, 1000);
 
-    return () => window.clearInterval(timer);
-  }, [otpSent]);
-
-  // OTP EXPIRED
-  useEffect(() => {
-    if (otpSent && otpRemaining === 0) {
-      setOtpSent(false);
-      setOtpVerified(false);
-      setOtp("");
-      setOtpMessage("OTP kedaluwarsa. Silakan kirim ulang kode.");
-    }
-  }, [otpSent, otpRemaining]);
+    return () => window.clearTimeout(timer);
+  }, [otpCountdown]);
 
   const formatTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
@@ -104,490 +99,836 @@ export default function RegisterPage() {
     return `${minutes}:${String(remaining).padStart(2, "0")}`;
   };
 
-  // STEP 1: LANJUTKAN
-  const handleNext = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    if (!fullNameValid) {
-      setErrorMessage("Nama lengkap wajib diisi minimal 3 karakter.");
-      return;
+  // VALIDASI STEP 1
+  const validateStep1 = () => {
+    if (fullName.trim().length < 3) {
+      return "Nama lengkap wajib diisi minimal 3 karakter.";
     }
 
-    if (!emailValid) {
-      setErrorMessage("Masukkan alamat email dengan format yang valid.");
-      return;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(email)) {
+      return "Format email tidak valid.";
     }
 
-    if (!phoneValid) {
-      setErrorMessage(
-        "Masukkan nomor telepon aktif dengan awalan +62."
-      );
-      return;
+    const phoneDigits = phone.replace(/\D/g, "");
+
+    if (!phone.startsWith("+62") || phoneDigits.length < 10 ||
+      phoneDigits.length > 15) {
+      return "Nomor telepon harus menggunakan awalan +62 dan nomor yang valid.";
     }
 
-    setStep(2);
-    setErrorMessage(null);
+    return "";
   };
 
-  // KEMBALI KE STEP 1
-  const handleBack = () => {
-    setStep(1);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-  };
+  // VALIDASI PASSWORD
+  const passwordValid =
+    password.length >= 8 &&
+    /[A-Za-z]/.test(password) &&
+    /\d/.test(password);
 
-  // SEND OTP
+  // KIRIM OTP
   const handleSendOtp = () => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    setErrorMessage("");
+    const validation = validateStep1();
 
-    if (!phoneValid) {
-      setErrorMessage("Nomor telepon tidak valid.");
+    if (validation) {
+      setErrorMessage(validation);
+      setStep(1);
       return;
     }
 
-    if (resendCountdown > 0 || otpVerified) return;
+    if (otpCountdown > 0) return;
 
-    setOtp("");
+    // MODE DEMO: Belum mengirim OTP sungguhan.
     setOtpSent(true);
     setOtpVerified(false);
-    setOtpRemaining(300);
-    setResendCountdown(60);
-    setOtpAttempts(0);
+    setOtp("");
+    setOtpCountdown(60);
 
-    // SIMULASI OTP UNTUK PENGUJIAN LOKAL
-    setOtpMessage(
-      "Mode demo: gunakan kode 123456 untuk pengujian."
+    setSuccessMessage(
+      `Kode OTP demo telah disiapkan untuk ${otpMethod === "email" ? email : phone}.`
     );
   };
 
-  // VERIFY OTP
+  // VERIFIKASI OTP
   const handleVerifyOtp = () => {
-    setErrorMessage(null);
+    setErrorMessage("");
+    setSuccessMessage("");
 
     if (!otpSent) {
-      setErrorMessage("Silakan kirim OTP terlebih dahulu.");
-      return;
-    }
-
-    if (otpRemaining <= 0) {
-      setOtpSent(false);
-      setOtpMessage("OTP kedaluwarsa. Silakan kirim ulang.");
+      setErrorMessage("Silakan kirim kode OTP terlebih dahulu.");
       return;
     }
 
     if (!/^\d{6}$/.test(otp)) {
-      setErrorMessage("OTP harus terdiri dari 6 digit angka.");
+      setErrorMessage("Kode OTP harus terdiri dari 6 digit angka.");
       return;
     }
 
-    if (otpAttempts >= 3) {
-      setErrorMessage("Batas percobaan verifikasi telah tercapai.");
-      return;
-    }
-
-    if (otp === DEMO_OTP) {
-      setOtpVerified(true);
-      setOtpMessage("Nomor telepon berhasil diverifikasi.");
-    } else {
-      const attempts = otpAttempts + 1;
-      setOtpAttempts(attempts);
-
-      setErrorMessage(
-        `OTP salah. Sisa percobaan: ${3 - attempts} kali.`
-      );
-
-      if (attempts >= 3) {
-        setOtpSent(false);
-        setOtpMessage(
-          "Maksimal percobaan tercapai. Silakan kirim OTP baru setelah cooldown."
-        );
-      }
-    }
+    // MODE DEMO: Semua kombinasi 6 digit diterima.
+    setOtpVerified(true);
+    setSuccessMessage("Kode OTP berhasil diverifikasi.");
   };
 
-  // SUBMIT REGISTRATION
+  // VALIDASI STEP 2
+  const validateStep2 = () => {
+    if (!otpVerified) {
+      return "Silakan verifikasi OTP terlebih dahulu.";
+    }
+
+    if (!passwordValid) {
+      return "Password minimal 8 karakter dan harus mengandung huruf serta angka.";
+    }
+
+    if (password !== confirmPassword) {
+      return "Konfirmasi password tidak sama.";
+    }
+
+    return "";
+  };
+
+  // VALIDASI FILE
+  const validateFile = (file: File | null) => {
+    if (!file) return false;
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    return (
+      allowedTypes.includes(file.type) &&
+      file.size <= 5 * 1024 * 1024
+    );
+  };
+
+  // VALIDASI STEP 3
+  const validateStep3 = () => {
+    if (!/^\d{16}$/.test(ktp)) {
+      return "NIK harus terdiri dari tepat 16 digit angka.";
+    }
+
+    if (!validateFile(ktpPhoto)) {
+      return "Foto KTP wajib diunggah dalam format JPG, PNG, atau WebP maksimal 5 MB.";
+    }
+
+    if (!validateFile(selfie)) {
+      return "Foto selfie wajib diunggah dalam format JPG, PNG, atau WebP maksimal 5 MB.";
+    }
+
+    if (!birthPlace.trim()) {
+      return "Tempat lahir wajib diisi.";
+    }
+
+    if (!birthDate || new Date(birthDate) >= new Date(
+      new Date().toDateString()
+    )) {
+      return "Tanggal lahir tidak valid.";
+    }
+
+    if (!occupation) {
+      return "Silakan pilih pekerjaan.";
+    }
+
+    if (!agreeTerms) {
+      return "Anda harus menyetujui Syarat dan Ketentuan serta Kebijakan Privasi EXIT.";
+    }
+
+    return "";
+  };
+
+  // LANJUT STEP 1
+  const handleStep1 = () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    const validation = validateStep1();
+
+    if (validation) {
+      setErrorMessage(validation);
+      return;
+    }
+
+    setStep(2);
+  };
+
+  // LANJUT STEP 2
+  const handleStep2 = () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    const validation = validateStep2();
+
+    if (validation) {
+      setErrorMessage(validation);
+      return;
+    }
+
+    setStep(3);
+  };
+
+  // SELESAIKAN REGISTRASI
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    setErrorMessage("");
+    setSuccessMessage("");
 
-    if (!stepTwoValid) {
-      setErrorMessage(
-        "Pastikan OTP sudah terverifikasi dan seluruh data sudah lengkap."
-      );
+    const validation = validateStep3();
+
+    if (validation) {
+      setErrorMessage(validation);
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const registrationData = {
+      /*
+       * Integrasi saat ini mengikuti kontrak authService.register lama.
+       * File KTP, selfie, OTP, dan data KYC harus ditambahkan
+       * ke service/backend dan Supabase Storage sebelum produksi.
+       */
+
+      const result = await authService.register({
         fullName: fullName.trim(),
         email: email.trim(),
-        phone: phoneNormalized,
-        otp,
-        otpVerified,
-        ktp,
+        phone,
         password,
         agreeTerms,
-      };
+      });
 
-      const res = await authService.register(
-        registrationData as Parameters<typeof authService.register>[0]
+      if (!result.success) {
+        setErrorMessage(
+          result.error || "Registrasi gagal. Silakan periksa kembali data Anda."
+        );
+        return;
+      }
+
+      alert(
+        "Registrasi berhasil! Silakan login menggunakan akun Anda."
       );
 
-      if (res.success) {
-        router.push("/login");
-      } else {
-        setErrorMessage(
-          res.error || "Registrasi gagal. Periksa kembali data Anda."
-        );
-      }
-    } catch {
+      router.push("/login");
+    } catch (error) {
+      console.error("Register error:", error);
+
       setErrorMessage(
-        "Terjadi kesalahan sistem saat melakukan registrasi."
+        "Terjadi kesalahan sistem saat mendaftar. Silakan coba kembali."
       );
     } finally {
       setIsLoading(false);
     }
   };
 
-  // ALERT COMPONENT
-  const Alerts = () => (
-    <>
-      {errorMessage && (
-        <div className="flex items-start gap-2.5 p-3.5 rounded-[10px] bg-danger/10 border border-danger/20 text-danger text-xs leading-relaxed">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="flex items-start gap-2.5 p-3.5 rounded-[10px] bg-success/10 border border-success/20 text-success text-xs">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{successMessage}</span>
-        </div>
-      )}
-    </>
-  );
+  const renderFileName = (file: File | null) => {
+    if (!file) return "Belum ada file dipilih";
+    return file.name;
+  };
 
   return (
     <AuthLayout
-      title={step === 1 ? "Buat Akun EXIT" : "Verifikasi Akun EXIT"}
-      subtitle={
-        step === 1
-          ? "Mulai perjalanan investasi Anda di EXIT."
-          : "Lengkapi verifikasi dan keamanan akun Anda."
-      }
+      title="Buat Akun EXIT"
+      subtitle={`Tahap ${step} dari 3 — ${step === 1
+          ? "Data Akun"
+          : step === 2
+            ? "Verifikasi OTP"
+            : "Identitas & KYC"
+        }`}
     >
-      {/* STEP INDICATOR */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between text-xs mb-2">
-          <span className={step === 1 ? "font-bold text-navy" : "text-text-secondary"}>
-            1. Data Diri
-          </span>
-          <span className={step === 2 ? "font-bold text-navy" : "text-text-secondary"}>
-            2. Verifikasi & Keamanan
-          </span>
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-6"
+        noValidate
+      >
+        {/* PROGRESS INDICATOR */}
+        <div className="flex items-start justify-between gap-2">
+          {[
+            { id: 1, name: "Data Akun" },
+            { id: 2, name: "Verifikasi OTP" },
+            { id: 3, name: "Identitas & KYC" },
+          ].map((item) => {
+            const completed = step > item.id;
+            const active = step === item.id;
+
+            return (
+              <div
+                key={item.id}
+                className="flex flex-1 flex-col items-center text-center"
+              >
+                <div
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border-2 font-bold ${completed
+                      ? "border-green-600 bg-green-600 text-white"
+                      : active
+                        ? "border-[#C9A348] bg-[#C9A348] text-[#0B2A4A]"
+                        : "border-[#E7DDCB] bg-[#FCFAF7] text-gray-500"
+                    }`}
+                >
+                  {completed ? (
+                    <Check size={20} />
+                  ) : (
+                    item.id
+                  )}
+                </div>
+
+                <span
+                  className={`mt-2 text-xs font-semibold sm:text-sm ${active || completed
+                      ? "text-[#0B2A4A]"
+                      : "text-gray-500"
+                    }`}
+                >
+                  {item.name}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="flex gap-2">
-          <div className={`h-1.5 flex-1 rounded-full ${step >= 1 ? "bg-gold" : "bg-border"}`} />
-          <div className={`h-1.5 flex-1 rounded-full ${step >= 2 ? "bg-gold" : "bg-border"}`} />
-        </div>
-      </div>
-
-      {step === 1 ? (
-        // =================================
-        // PAGE 1: DATA DIRI
-        // =================================
-
-        <form onSubmit={handleNext} className="space-y-4">
-          <Alerts />
-
-          <Input
-            label="Nama Lengkap"
-            name="fullName"
-            placeholder="Masukkan nama lengkap"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            disabled={isLoading}
-            required
-          />
-
-          {fullName.length > 0 && !fullNameValid && (
-            <p className="text-xs text-danger">
-              Nama minimal 3 karakter.
-            </p>
-          )}
-
-          <Input
-            label="Email"
-            type="email"
-            name="email"
-            placeholder="Masukkan email aktif"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={isLoading}
-            required
-          />
-
-          {email.length > 0 && !emailValid && (
-            <p className="text-xs text-danger">
-              Format email tidak valid.
-            </p>
-          )}
-
-          <Input
-            label="Nomor Telepon"
-            type="tel"
-            name="phone"
-            placeholder="+62 812-3456-7890"
-            helperText="Contoh: +62 812-3456-7890"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            disabled={isLoading}
-            required
-          />
-
-          {phone.length > 0 && !phoneValid && (
-            <p className="text-xs text-danger">
-              Nomor telepon harus menggunakan awalan +62 dan nomor yang valid.
-            </p>
-          )}
-
-          <div className="pt-3">
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              disabled={!stepOneValid}
-              className="w-full"
-            >
-              Lanjutkan
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
+        {/* ALERT ERROR */}
+        {errorMessage && (
+          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+            <AlertCircle size={18} className="mt-0.5 shrink-0" />
+            <span>{errorMessage}</span>
           </div>
+        )}
 
-          <div className="pt-4 text-center border-t border-border mt-6">
-            <p className="text-xs text-text-secondary">
+        {/* ALERT SUCCESS */}
+        {successMessage && (
+          <div className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+            <span>{successMessage}</span>
+          </div>
+        )}
+
+        {/* ================================= */}
+        {/* STEP 1 - DATA AKUN */}
+        {/* ================================= */}
+
+        {step === 1 && (
+          <div className="space-y-5">
+            <div>
+              <label className={labelClass}>
+                Nama Lengkap *
+              </label>
+
+              <div className="relative">
+                <User
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                  size={19}
+                />
+
+                <input
+                  className={`${inputClass} pl-11`}
+                  placeholder="Masukkan nama lengkap sesuai KTP"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>Email *</label>
+
+              <div className="relative">
+                <Mail
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                  size={19}
+                />
+
+                <input
+                  type="email"
+                  className={`${inputClass} pl-11`}
+                  placeholder="nama@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>
+                Nomor Telepon *
+              </label>
+
+              <div className="relative">
+                <Phone
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                  size={19}
+                />
+
+                <input
+                  type="tel"
+                  className={`${inputClass} pl-11`}
+                  placeholder="+62 812-3456-7890"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                />
+              </div>
+
+              <p className="mt-2 text-xs text-gray-500">
+                Contoh: +62 812-3456-7890
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleStep1}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9A348] px-5 py-4 font-bold text-[#0B2A4A] transition hover:bg-[#B68E36]"
+            >
+              Lanjutkan <ArrowRight size={19} />
+            </button>
+
+            <p className="text-center text-sm text-gray-500">
               Sudah punya akun?{" "}
               <Link
                 href="/login"
-                className="font-bold text-navy hover:text-gold ml-1"
+                className="font-bold text-[#0B2A4A] hover:text-[#C9A348]"
               >
                 Masuk
               </Link>
             </p>
           </div>
-        </form>
-      ) : (
-        // =================================
-        // PAGE 2: VERIFIKASI & KEAMANAN
-        // =================================
+        )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Alerts />
+        {/* ================================= */}
+        {/* STEP 2 - VERIFIKASI OTP */}
+        {/* ================================= */}
 
-          {/* INFORMASI NOMOR TELEPON */}
+        {step === 2 && (
+          <div className="space-y-5">
+            <div>
+              <label className={labelClass}>
+                Pilih Metode Pengiriman OTP
+              </label>
 
-          <div className="p-3 rounded-lg bg-surface-secondary border border-border">
-            <p className="text-xs text-text-secondary">
-              Verifikasi nomor telepon
-            </p>
-            <p className="text-sm font-semibold text-navy">
-              {phone}
-            </p>
-          </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpMethod("email");
+                    setOtpSent(false);
+                    setOtpVerified(false);
+                    setOtp("");
+                    setSuccessMessage("");
+                  }}
+                  className={`rounded-xl border p-4 text-left transition ${otpMethod === "email"
+                      ? "border-[#C9A348] bg-[#F4E9D2]"
+                      : "border-[#E7DDCB] bg-white"
+                    }`}
+                >
+                  <Mail className="mb-2" size={20} />
+                  <span className="block font-bold">Email</span>
+                  <span className="break-all text-xs text-gray-500">
+                    {email}
+                  </span>
+                </button>
 
-          {/* OTP */}
-
-          <div className="space-y-2">
-            <Input
-              label="Kode OTP"
-              name="otp"
-              placeholder="Masukkan 6 digit kode OTP"
-              value={otp}
-              onChange={(e) =>
-                setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-              }
-              disabled={isLoading || !otpSent || otpVerified}
-              required
-            />
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleSendOtp}
-                disabled={
-                  isLoading ||
-                  resendCountdown > 0 ||
-                  otpVerified
-                }
-                className="px-4 py-2 rounded-lg bg-navy text-white text-xs font-semibold disabled:opacity-40"
-              >
-                {otpSent && resendCountdown > 0
-                  ? `Kirim Ulang (${resendCountdown}s)`
-                  : "Kirim OTP"}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleVerifyOtp}
-                disabled={
-                  isLoading ||
-                  !otpSent ||
-                  otp.length !== 6 ||
-                  otpVerified
-                }
-                className="px-4 py-2 rounded-lg bg-gold text-navy text-xs font-semibold disabled:opacity-40"
-              >
-                Verifikasi OTP
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpMethod("sms");
+                    setOtpSent(false);
+                    setOtpVerified(false);
+                    setOtp("");
+                    setSuccessMessage("");
+                  }}
+                  className={`rounded-xl border p-4 text-left transition ${otpMethod === "sms"
+                      ? "border-[#C9A348] bg-[#F4E9D2]"
+                      : "border-[#E7DDCB] bg-white"
+                    }`}
+                >
+                  <Phone className="mb-2" size={20} />
+                  <span className="block font-bold">No. HP / SMS</span>
+                  <span className="text-xs text-gray-500">
+                    {phone}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            {otpSent && (
-              <p className="text-xs text-text-secondary">
-                OTP berlaku selama {formatTime(otpRemaining)}.
-              </p>
-            )}
+            <div className="rounded-xl border border-[#E7DDCB] bg-[#F8F1E3] p-4 text-sm text-[#0B2A4A]">
+              <strong>Mode Demo:</strong> Masukkan 6 digit angka
+              apa saja untuk menguji verifikasi OTP.
+            </div>
 
-            {otpMessage && (
-              <p className={`text-xs ${otpVerified ? "text-success" : "text-text-secondary"}`}>
-                {otpMessage}
-              </p>
-            )}
+            <div>
+              <label className={labelClass}>
+                Masukkan 6 Digit Kode Verifikasi *
+              </label>
 
-            {otpVerified && (
-              <div className="flex items-center gap-1.5 text-success text-xs">
-                <ShieldCheck className="w-4 h-4" />
-                Nomor telepon berhasil diverifikasi.
-              </div>
-            )}
-          </div>
-
-          {/* KTP / NIK */}
-
-          <Input
-            label="Nomor KTP (NIK)"
-            name="ktp"
-            type="text"
-            placeholder="Masukkan 16 digit NIK"
-            helperText="Masukkan nomor NIK sesuai KTP."
-            value={ktp}
-            onChange={(e) =>
-              setKtp(e.target.value.replace(/\D/g, "").slice(0, 16))
-            }
-            disabled={isLoading}
-            required
-          />
-
-          {ktp.length > 0 && !ktpValid && (
-            <p className="text-xs text-danger">
-              NIK harus tepat 16 digit angka.
-            </p>
-          )}
-
-          {/* PASSWORD BARU */}
-
-          <Input
-            label="Password Baru"
-            name="password"
-            type="password"
-            placeholder="Buat password baru"
-            helperText="Minimal 8 karakter, kombinasi huruf dan angka."
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            showPasswordToggle
-            disabled={isLoading}
-            required
-          />
-
-          {password.length > 0 && !passwordValid && (
-            <p className="text-xs text-danger">
-              Password minimal 8 karakter dan harus mengandung huruf serta angka.
-            </p>
-          )}
-
-          {/* KONFIRMASI PASSWORD */}
-
-          <Input
-            label="Konfirmasi Password"
-            name="confirmPassword"
-            type="password"
-            placeholder="Masukkan ulang password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            showPasswordToggle
-            disabled={isLoading}
-            required
-          />
-
-          {confirmPassword.length > 0 && !confirmPasswordValid && (
-            <p className="text-xs text-danger">
-              Konfirmasi password tidak sama.
-            </p>
-          )}
-
-          {/* TERMS AND CONDITIONS */}
-
-          <div className="pt-1">
-            <label className="flex items-start gap-2.5 cursor-pointer text-xs text-text-secondary select-none leading-relaxed">
               <input
-                type="checkbox"
-                checked={agreeTerms}
-                onChange={(e) => setAgreeTerms(e.target.checked)}
-                className="w-4 h-4 rounded border-border accent-gold mt-0.5 shrink-0"
-                disabled={isLoading}
-                required
+                inputMode="numeric"
+                maxLength={6}
+                className={`${inputClass} text-center text-xl tracking-[0.5em]`}
+                placeholder="000000"
+                value={otp}
+                disabled={!otpSent || otpVerified}
+                onChange={(e) =>
+                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
               />
 
-              <span>
-                Saya setuju dengan{" "}
-                <Link href="/terms" className="font-semibold text-navy underline">
-                  Syarat & Ketentuan
-                </Link>{" "}
-                dan{" "}
-                <Link href="/privacy" className="font-semibold text-navy underline">
-                  Kebijakan Privasi
-                </Link>{" "}
-                EXIT.
-              </span>
-            </label>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={otpCountdown > 0}
+                  className="rounded-xl bg-[#0B2A4A] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {otpCountdown > 0
+                    ? `Kirim Ulang (${otpCountdown}s)`
+                    : otpSent
+                      ? "Kirim Ulang OTP"
+                      : "Kirim OTP"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleVerifyOtp}
+                  disabled={!otpSent || otpVerified || otp.length !== 6}
+                  className="rounded-xl bg-[#C9A348] px-5 py-3 text-sm font-bold text-[#0B2A4A] disabled:opacity-50"
+                >
+                  {otpVerified ? "Terverifikasi" : "Verifikasi OTP"}
+                </button>
+              </div>
+
+              {otpSent && (
+                <p className="mt-3 text-xs text-gray-500">
+                  {otpVerified
+                    ? "OTP berhasil diverifikasi."
+                    : "OTP berlaku selama 5 menit. Pengiriman ulang mengikuti countdown."}
+                </p>
+              )}
+            </div>
+
+            <div className="border-t border-[#E7DDCB] pt-5">
+              <h3 className="mb-4 font-bold text-[#0B2A4A]">
+                Buat Password Baru
+              </h3>
+
+              <label className={labelClass}>
+                Password Baru *
+              </label>
+
+              <div className="relative mb-4">
+                <Lock
+                  size={19}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                />
+
+                <input
+                  type={showPassword ? "text" : "password"}
+                  className={`${inputClass} pl-11 pr-12`}
+                  placeholder="Minimal 8 karakter"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
+                  aria-label="Tampilkan password"
+                >
+                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+              </div>
+
+              <p className="mb-4 text-xs text-gray-500">
+                Minimal 8 karakter, kombinasi huruf dan angka.
+              </p>
+
+              <label className={labelClass}>
+                Konfirmasi Password *
+              </label>
+
+              <div className="relative">
+                <Lock
+                  size={19}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                />
+
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  className={`${inputClass} pl-11 pr-12`}
+                  placeholder="Ulangi password baru"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowConfirmPassword(!showConfirmPassword)
+                  }
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
+                  aria-label="Tampilkan konfirmasi password"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
+                </button>
+              </div>
+
+              {confirmPassword && (
+                <p className={`mt-2 text-xs ${password === confirmPassword
+                    ? "text-green-600"
+                    : "text-red-600"
+                  }`}>
+                  {password === confirmPassword
+                    ? "Password cocok."
+                    : "Konfirmasi password belum cocok."}
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMessage("");
+                  setSuccessMessage("");
+                  setStep(1);
+                }}
+                className="flex items-center justify-center gap-2 rounded-xl border border-[#E7DDCB] px-5 py-4 font-semibold text-[#0B2A4A]"
+              >
+                <ArrowLeft size={18} /> Kembali
+              </button>
+
+              <button
+                type="button"
+                onClick={handleStep2}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#C9A348] px-5 py-4 font-bold text-[#0B2A4A]"
+              >
+                Lanjutkan <ArrowRight size={19} />
+              </button>
+            </div>
           </div>
+        )}
 
-          {/* REGISTER BUTTON */}
+        {/* ================================= */}
+        {/* STEP 3 - IDENTITAS & KYC */}
+        {/* ================================= */}
 
-          <div className="pt-2">
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              isLoading={isLoading}
-              disabled={!stepTwoValid || isLoading}
-              className="w-full"
-            >
-              Daftar
-            </Button>
+        {step === 3 && (
+          <div className="space-y-5">
+            {/* NIK */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label className={labelClass + " mb-0"}>
+                  NIK (16 Digit Angka) *
+                </label>
+
+                <span className="text-xs text-gray-500">
+                  {ktp.length}/16 digit
+                </span>
+              </div>
+
+              <input
+                inputMode="numeric"
+                maxLength={16}
+                className={inputClass}
+                placeholder="Masukkan 16 digit NIK sesuai KTP"
+                value={ktp}
+                onChange={(e) =>
+                  setKtp(e.target.value.replace(/\D/g, "").slice(0, 16))
+                }
+              />
+            </div>
+
+            {/* FOTO KTP */}
+            <div>
+              <label className={labelClass}>
+                Foto KTP (Maks. 5 MB) *
+              </label>
+
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#E7DDCB] bg-[#FCFAF7] p-6 text-center transition hover:border-[#C9A348]">
+                <Upload size={28} className="mb-3 text-[#C9A348]" />
+
+                <span className="font-bold text-[#0B2A4A]">
+                  Unggah Foto KTP
+                </span>
+
+                <span className="mt-2 text-xs text-gray-500">
+                  JPG, PNG, WebP maksimal 5 MB
+                </span>
+
+                <span className="mt-2 text-xs text-[#0B2A4A]">
+                  {renderFileName(ktpPhoto)}
+                </span>
+
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) =>
+                    setKtpPhoto(e.target.files?.[0] || null)
+                  }
+                />
+              </label>
+            </div>
+
+            {/* SELFIE */}
+            <div>
+              <label className={labelClass}>
+                Verifikasi Wajah / Selfie *
+              </label>
+
+              <div className="rounded-xl border border-dashed border-[#E7DDCB] bg-[#FCFAF7] p-5 text-center">
+                <Camera
+                  size={30}
+                  className="mx-auto mb-3 text-[#C9A348]"
+                />
+
+                <p className="font-bold text-[#0B2A4A]">
+                  Ambil Foto Wajah
+                </p>
+
+                <p className="mb-4 mt-2 text-xs text-gray-500">
+                  Pastikan pencahayaan cukup dan hadap lurus ke kamera depan.
+                </p>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#C9A348] px-4 py-3 text-sm font-bold text-[#0B2A4A]">
+                  <Camera size={17} />
+                  Buka Kamera / Unggah Selfie
+
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="user"
+                    className="hidden"
+                    onChange={(e) =>
+                      setSelfie(e.target.files?.[0] || null)
+                    }
+                  />
+                </label>
+
+                <p className="mt-3 break-all text-xs text-gray-500">
+                  {renderFileName(selfie)}
+                </p>
+              </div>
+            </div>
+
+            {/* TEMPAT DAN TANGGAL LAHIR */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>
+                  Tempat Lahir *
+                </label>
+
+                <input
+                  className={inputClass}
+                  placeholder="Contoh: Jakarta"
+                  value={birthPlace}
+                  onChange={(e) => setBirthPlace(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  Tanggal Lahir *
+                </label>
+
+                <input
+                  type="date"
+                  max={new Date().toISOString().split("T")[0]}
+                  className={inputClass}
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* PEKERJAAN */}
+            <div>
+              <label className={labelClass}>
+                Pekerjaan *
+              </label>
+
+              <select
+                className={inputClass}
+                value={occupation}
+                onChange={(e) => setOccupation(e.target.value)}
+              >
+                <option value="">Pilih pekerjaan</option>
+
+                {occupations.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* PERSETUJUAN */}
+            <div className="rounded-xl border border-[#E7DDCB] bg-[#FCFAF7] p-4">
+              <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-[#0B2A4A]">
+                <input
+                  type="checkbox"
+                  checked={agreeTerms}
+                  onChange={(e) => setAgreeTerms(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-[#C9A348]"
+                />
+
+                <span>
+                  Saya menyetujui{" "}
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    className="font-bold underline"
+                  >
+                    Syarat dan Ketentuan
+                  </Link>{" "}
+                  serta{" "}
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    className="font-bold underline"
+                  >
+                    Kebijakan Privasi
+                  </Link>{" "}
+                  EXIT.
+                </span>
+              </label>
+            </div>
+
+            {/* BUTTON */}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMessage("");
+                  setSuccessMessage("");
+                  setStep(2);
+                }}
+                disabled={isLoading}
+                className="flex items-center justify-center gap-2 rounded-xl border border-[#E7DDCB] px-5 py-4 font-semibold text-[#0B2A4A]"
+              >
+                <ArrowLeft size={18} /> Kembali
+              </button>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#C9A348] px-4 py-4 font-bold text-[#0B2A4A] transition hover:bg-[#B68E36] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isLoading
+                  ? "Memproses..."
+                  : "Selesaikan Pendaftaran"}
+
+                {!isLoading && <ArrowRight size={19} />}
+              </button>
+            </div>
           </div>
-
-          {/* BACK BUTTON */}
-
-          <button
-            type="button"
-            onClick={handleBack}
-            disabled={isLoading}
-            className="w-full flex items-center justify-center gap-2 text-xs font-semibold text-text-secondary hover:text-navy py-2"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Kembali ke Data Diri
-          </button>
-
-        </form>
-      )}
+        )}
+      </form>
     </AuthLayout>
   );
 }

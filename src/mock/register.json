@@ -5,13 +5,81 @@
     "subtitle": "Mulai perjalanan investasi Anda di EXIT.",
     "layout": "two-column"
   },
+  "totalSteps": 3,
+  "steps": [
+    {
+      "id": 1,
+      "name": "account",
+      "title": "Data Akun",
+      "description": "Lengkapi informasi dasar untuk membuat akun EXIT.",
+      "fields": [
+        "fullName",
+        "email",
+        "phone"
+      ],
+      "validation": {
+        "fullName": "Wajib diisi, minimal 3 karakter",
+        "email": "Wajib diisi dengan format email yang valid",
+        "phone": "Wajib diisi dengan nomor aktif berawalan +62"
+      }
+    },
+    {
+      "id": 2,
+      "name": "verification",
+      "title": "Verifikasi",
+      "description": "Verifikasi akun dan buat password untuk keamanan akun Anda.",
+      "fields": [
+        "otpMethod",
+        "otp",
+        "password",
+        "confirmPassword"
+      ],
+      "validation": {
+        "otpMethod": "Pilih metode verifikasi Email atau SMS",
+        "otp": "Wajib diisi dengan 6 digit angka dan harus diverifikasi",
+        "password": "Minimal 8 karakter, kombinasi huruf dan angka",
+        "confirmPassword": "Harus sama dengan password"
+      }
+    },
+    {
+      "id": 3,
+      "name": "identityKYC",
+      "title": "Identitas & KYC",
+      "description": "Lengkapi informasi identitas untuk proses verifikasi pengguna EXIT.",
+      "fields": [
+        "ktp",
+        "ktpPhoto",
+        "selfie",
+        "birthPlace",
+        "birthDate",
+        "occupation",
+        "agreeTerms"
+      ],
+      "validation": {
+        "ktp": "Wajib diisi dengan tepat 16 digit angka",
+        "ktpPhoto": "Wajib mengunggah foto KTP berformat JPG, JPEG, PNG, atau WebP maksimal 5 MB",
+        "selfie": "Wajib mengunggah foto selfie berformat JPG, JPEG, PNG, atau WebP maksimal 5 MB",
+        "birthPlace": "Wajib diisi",
+        "birthDate": "Wajib diisi dan tidak boleh menggunakan tanggal masa depan",
+        "occupation": "Wajib dipilih",
+        "agreeTerms": "Wajib dicentang sebelum registrasi"
+      }
+    }
+  ],
   "fields": [
     "fullName",
     "email",
     "phone",
+    "otpMethod",
     "otp",
-    "ktp",
     "password",
+    "confirmPassword",
+    "ktp",
+    "ktpPhoto",
+    "selfie",
+    "birthPlace",
+    "birthDate",
+    "occupation",
     "agreeTerms"
   ],
   "fieldConfig": {
@@ -35,6 +103,22 @@
       "helper": "Contoh: 812-3456-7890",
       "required": true
     },
+    "otpMethod": {
+      "label": "Metode Verifikasi",
+      "type": "radio",
+      "options": [
+        {
+          "label": "Email",
+          "value": "email"
+        },
+        {
+          "label": "SMS",
+          "value": "sms"
+        }
+      ],
+      "defaultValue": "sms",
+      "required": true
+    },
     "otp": {
       "label": "Kode OTP",
       "type": "text",
@@ -42,8 +126,23 @@
       "required": true,
       "maxLength": 6,
       "inputMode": "numeric",
-      "helper": "Masukkan kode OTP yang dikirim ke nomor telepon Anda",
+      "helper": "Masukkan kode OTP yang dikirim melalui metode verifikasi yang dipilih",
       "verificationRequired": true
+    },
+    "password": {
+      "label": "Password",
+      "type": "password",
+      "placeholder": "Masukkan password",
+      "helper": "Minimal 8 karakter, kombinasi huruf dan angka",
+      "required": true,
+      "showToggle": true
+    },
+    "confirmPassword": {
+      "label": "Konfirmasi Password",
+      "type": "password",
+      "placeholder": "Masukkan ulang password",
+      "required": true,
+      "showToggle": true
     },
     "ktp": {
       "label": "Nomor KTP (NIK)",
@@ -54,23 +153,70 @@
       "inputMode": "numeric",
       "helper": "Masukkan nomor NIK sesuai KTP"
     },
-    "password": {
-      "label": "Password",
-      "type": "password",
-      "placeholder": "Masukkan password",
-      "helper": "Minimal 8 karakter, kombinasi huruf dan angka",
+    "ktpPhoto": {
+      "label": "Foto KTP",
+      "type": "file",
+      "accept": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ],
+      "maxSizeMB": 5,
       "required": true,
-      "showToggle": true
+      "helper": "Unggah foto KTP yang jelas dan dapat terbaca. Maksimal 5 MB."
+    },
+    "selfie": {
+      "label": "Foto Selfie",
+      "type": "file",
+      "accept": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ],
+      "maxSizeMB": 5,
+      "required": true,
+      "cameraAccess": true,
+      "uploadAllowed": true,
+      "helper": "Unggah foto selfie dengan wajah terlihat jelas. Maksimal 5 MB."
+    },
+    "birthPlace": {
+      "label": "Tempat Lahir",
+      "type": "text",
+      "placeholder": "Masukkan tempat lahir",
+      "required": true
+    },
+    "birthDate": {
+      "label": "Tanggal Lahir",
+      "type": "date",
+      "required": true,
+      "maxDate": "today"
+    },
+    "occupation": {
+      "label": "Pekerjaan",
+      "type": "select",
+      "placeholder": "Pilih pekerjaan",
+      "options": [
+        "Pelajar/Mahasiswa",
+        "Pegawai Negeri",
+        "Pegawai Swasta",
+        "Wiraswasta",
+        "Profesional",
+        "Ibu Rumah Tangga",
+        "Lainnya"
+      ],
+      "required": true
+    },
+    "agreeTerms": {
+      "label": "Persetujuan",
+      "type": "checkbox",
+      "required": true,
+      "defaultValue": false,
+      "text": "Saya setuju dengan Syarat & Ketentuan dan Kebijakan Privasi EXIT.",
+      "links": {
+        "terms": "/terms",
+        "privacy": "/privacy"
+      }
     }
-  },
-  "rules": {
-    "fullName": "wajib diisi",
-    "email": "format email valid",
-    "phone": "awalan +62, nomor aktif",
-    "otp": "6 digit angka, wajib diverifikasi",
-    "ktp": "16 digit angka",
-    "password": "minimal 8 karakter, kombinasi huruf dan angka",
-    "agreeTerms": "wajib dicentang sebelum registrasi"
   },
   "otpConfig": {
     "length": 6,
@@ -79,8 +225,44 @@
     "resendCooldown": 60,
     "maxAttempts": 3,
     "verificationRequired": true,
-    "deliveryMethod": "phone",
+    "deliveryMethods": [
+      "email",
+      "sms"
+    ],
+    "defaultMethod": "sms",
+    "demoMode": true,
+    "demoAcceptance": "Dalam mode demo, OTP berupa 6 digit angka dan tidak dikirim melalui layanan eksternal.",
     "resendEnabled": true
+  },
+  "kycConfig": {
+    "nikLength": 16,
+    "ktpPhoto": {
+      "required": true,
+      "maxSizeMB": 5,
+      "allowedFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ]
+    },
+    "selfie": {
+      "required": true,
+      "maxSizeMB": 5,
+      "allowedFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "cameraAccess": true,
+      "uploadAllowed": true
+    },
+    "personalInformation": {
+      "birthPlace": "required",
+      "birthDate": "required",
+      "occupation": "required"
+    }
   },
   "validation": {
     "validateOnChange": true,
@@ -89,18 +271,8 @@
     "showSuccessState": true,
     "requireAllFields": true,
     "requireTermsAgreement": true,
-    "disableSubmitUntilValid": true
-  },
-  "terms": {
-    "field": "agreeTerms",
-    "type": "checkbox",
-    "required": true,
-    "defaultValue": false,
-    "label": "Saya setuju dengan Syarat & Ketentuan dan Kebijakan Privasi EXIT.",
-    "links": {
-      "terms": "/terms",
-      "privacy": "/privacy"
-    }
+    "disableSubmitUntilValid": true,
+    "preserveDataBetweenSteps": true
   },
   "button": {
     "id": "register-submit",
@@ -108,15 +280,6 @@
     "type": "submit",
     "style": "gold",
     "fullWidth": true,
-    "disabledUntil": [
-      "fullName",
-      "email",
-      "phone",
-      "otp",
-      "ktp",
-      "password",
-      "agreeTerms"
-    ],
     "loading": {
       "enabled": true,
       "label": "Memproses..."
@@ -128,6 +291,10 @@
     "route": "/login"
   },
   "navigation": {
+    "step1Next": 2,
+    "step2Next": 3,
+    "step2Back": 1,
+    "step3Back": 2,
     "onSuccess": {
       "redirectTo": "/login",
       "message": "Registrasi berhasil! Silakan login menggunakan akun Anda."
@@ -154,6 +321,7 @@
       "accent": "gold"
     },
     "responsive": true,
-    "mobileLayout": "single-column"
+    "mobileLayout": "single-column",
+    "progressIndicator": true
   }
 }
