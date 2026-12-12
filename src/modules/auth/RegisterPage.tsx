@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { supabase } from "../../shared/services/supabase";
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,6 +19,7 @@ import {
   Upload,
   Camera,
   Check,
+  X,
 } from "lucide-react";
 
 import AuthLayout from "./AuthLayout";
@@ -64,13 +66,17 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] =
-    useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // STEP 3 - KYC
   const [ktp, setKtp] = useState("");
   const [ktpPhoto, setKtpPhoto] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
+
+  // PREVIEW FOTO
+  const [ktpPreview, setKtpPreview] = useState<string | null>(null);
+  const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
+
   const [birthPlace, setBirthPlace] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [occupation, setOccupation] = useState("");
@@ -91,6 +97,19 @@ export default function RegisterPage() {
 
     return () => window.clearTimeout(timer);
   }, [otpCountdown]);
+
+  // CLEANUP PREVIEW
+  useEffect(() => {
+    return () => {
+      if (ktpPreview) {
+        URL.revokeObjectURL(ktpPreview);
+      }
+
+      if (selfiePreview) {
+        URL.revokeObjectURL(selfiePreview);
+      }
+    };
+  }, [ktpPreview, selfiePreview]);
 
   const formatTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
@@ -113,8 +132,11 @@ export default function RegisterPage() {
 
     const phoneDigits = phone.replace(/\D/g, "");
 
-    if (!phone.startsWith("+62") || phoneDigits.length < 10 ||
-      phoneDigits.length > 15) {
+    if (
+      !phone.startsWith("+62") ||
+      phoneDigits.length < 10 ||
+      phoneDigits.length > 15
+    ) {
       return "Nomor telepon harus menggunakan awalan +62 dan nomor yang valid.";
     }
 
@@ -130,6 +152,7 @@ export default function RegisterPage() {
   // KIRIM OTP
   const handleSendOtp = () => {
     setErrorMessage("");
+
     const validation = validateStep1();
 
     if (validation) {
@@ -140,14 +163,15 @@ export default function RegisterPage() {
 
     if (otpCountdown > 0) return;
 
-    // MODE DEMO: Belum mengirim OTP sungguhan.
+    // MODE DEMO
     setOtpSent(true);
     setOtpVerified(false);
     setOtp("");
     setOtpCountdown(60);
 
     setSuccessMessage(
-      `Kode OTP demo telah disiapkan untuk ${otpMethod === "email" ? email : phone}.`
+      `Kode OTP demo telah disiapkan untuk ${otpMethod === "email" ? email : phone
+      }.`
     );
   };
 
@@ -166,7 +190,7 @@ export default function RegisterPage() {
       return;
     }
 
-    // MODE DEMO: Semua kombinasi 6 digit diterima.
+    // MODE DEMO
     setOtpVerified(true);
     setSuccessMessage("Kode OTP berhasil diverifikasi.");
   };
@@ -204,6 +228,56 @@ export default function RegisterPage() {
     );
   };
 
+  // UPLOAD FOTO KTP
+  const handleKtpChange = (file: File | null) => {
+    if (!file) return;
+
+    if (!validateFile(file)) {
+      setErrorMessage(
+        "Foto KTP harus JPG, PNG, atau WebP dengan ukuran maksimal 5 MB."
+      );
+      return;
+    }
+
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    setKtpPhoto(file);
+    setKtpPreview(URL.createObjectURL(file));
+  };
+
+  // UPLOAD FOTO SELFIE
+  const handleSelfieChange = (file: File | null) => {
+    if (!file) return;
+
+    if (!validateFile(file)) {
+      setErrorMessage(
+        "Foto selfie harus JPG, PNG, atau WebP dengan ukuran maksimal 5 MB."
+      );
+      return;
+    }
+
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    setSelfie(file);
+    setSelfiePreview(URL.createObjectURL(file));
+  };
+
+  // HAPUS FOTO KTP
+  const removeKtpPhoto = () => {
+    setKtpPhoto(null);
+    setKtpPreview(null);
+    setErrorMessage("");
+  };
+
+  // HAPUS FOTO SELFIE
+  const removeSelfiePhoto = () => {
+    setSelfie(null);
+    setSelfiePreview(null);
+    setErrorMessage("");
+  };
+
   // VALIDASI STEP 3
   const validateStep3 = () => {
     if (!/^\d{16}$/.test(ktp)) {
@@ -222,9 +296,10 @@ export default function RegisterPage() {
       return "Tempat lahir wajib diisi.";
     }
 
-    if (!birthDate || new Date(birthDate) >= new Date(
-      new Date().toDateString()
-    )) {
+    if (
+      !birthDate ||
+      new Date(birthDate) >= new Date(new Date().toDateString())
+    ) {
       return "Tanggal lahir tidak valid.";
     }
 
@@ -286,25 +361,45 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      /*
-       * Integrasi saat ini mengikuti kontrak authService.register lama.
-       * File KTP, selfie, OTP, dan data KYC harus ditambahkan
-       * ke service/backend dan Supabase Storage sebelum produksi.
-       */
-
-      const result = await authService.register({
-        fullName: fullName.trim(),
+      // 1. Daftarkan akun (email & password) ke Supabase Auth
+      const { data: authData, error: authError } = await supabase.auth.signUp({
         email: email.trim(),
-        phone,
-        password,
-        agreeTerms,
+        password: password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            nik: ktp,
+            birth_place: birthPlace.trim(),
+            birth_date: birthDate,
+            occupation: occupation,
+          },
+        },
       });
 
-      if (!result.success) {
-        setErrorMessage(
-          result.error || "Registrasi gagal. Silakan periksa kembali data Anda."
-        );
+      if (authError) {
+        setErrorMessage("Gagal mendaftar: " + authError.message);
         return;
+      }
+
+      // 2. Simpan detail data KYC ke tabel 'profiles' di Supabase (jika tabel sudah dibuat)
+      if (authData.user) {
+        const { error: profileError } = await supabase.from("profiles").insert([
+          {
+            id: authData.user.id,
+            full_name: fullName.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            nik: ktp,
+            birth_place: birthPlace.trim(),
+            birth_date: birthDate,
+            occupation: occupation,
+          },
+        ]);
+
+        if (profileError) {
+          console.warn("Info simpan ke tabel profiles:", profileError.message);
+        }
       }
 
       alert(
@@ -332,10 +427,10 @@ export default function RegisterPage() {
     <AuthLayout
       title="Buat Akun EXIT"
       subtitle={`Tahap ${step} dari 3 — ${step === 1
-          ? "Data Akun"
-          : step === 2
-            ? "Verifikasi OTP"
-            : "Identitas & KYC"
+        ? "Data Akun"
+        : step === 2
+          ? "Verifikasi OTP"
+          : "Identitas & KYC"
         }`}
     >
       <form
@@ -360,23 +455,19 @@ export default function RegisterPage() {
               >
                 <div
                   className={`flex h-11 w-11 items-center justify-center rounded-full border-2 font-bold ${completed
-                      ? "border-green-600 bg-green-600 text-white"
-                      : active
-                        ? "border-[#C9A348] bg-[#C9A348] text-[#0B2A4A]"
-                        : "border-[#E7DDCB] bg-[#FCFAF7] text-gray-500"
+                    ? "border-green-600 bg-green-600 text-white"
+                    : active
+                      ? "border-[#C9A348] bg-[#C9A348] text-[#0B2A4A]"
+                      : "border-[#E7DDCB] bg-[#FCFAF7] text-gray-500"
                     }`}
                 >
-                  {completed ? (
-                    <Check size={20} />
-                  ) : (
-                    item.id
-                  )}
+                  {completed ? <Check size={20} /> : item.id}
                 </div>
 
                 <span
                   className={`mt-2 text-xs font-semibold sm:text-sm ${active || completed
-                      ? "text-[#0B2A4A]"
-                      : "text-gray-500"
+                    ? "text-[#0B2A4A]"
+                    : "text-gray-500"
                     }`}
                 >
                   {item.name}
@@ -402,16 +493,11 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* ================================= */}
         {/* STEP 1 - DATA AKUN */}
-        {/* ================================= */}
-
         {step === 1 && (
           <div className="space-y-5">
             <div>
-              <label className={labelClass}>
-                Nama Lengkap *
-              </label>
+              <label className={labelClass}>Nama Lengkap *</label>
 
               <div className="relative">
                 <User
@@ -450,9 +536,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label className={labelClass}>
-                Nomor Telepon *
-              </label>
+              <label className={labelClass}>Nomor Telepon *</label>
 
               <div className="relative">
                 <Phone
@@ -495,10 +579,7 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* ================================= */}
         {/* STEP 2 - VERIFIKASI OTP */}
-        {/* ================================= */}
-
         {step === 2 && (
           <div className="space-y-5">
             <div>
@@ -517,8 +598,8 @@ export default function RegisterPage() {
                     setSuccessMessage("");
                   }}
                   className={`rounded-xl border p-4 text-left transition ${otpMethod === "email"
-                      ? "border-[#C9A348] bg-[#F4E9D2]"
-                      : "border-[#E7DDCB] bg-white"
+                    ? "border-[#C9A348] bg-[#F4E9D2]"
+                    : "border-[#E7DDCB] bg-white"
                     }`}
                 >
                   <Mail className="mb-2" size={20} />
@@ -538,8 +619,8 @@ export default function RegisterPage() {
                     setSuccessMessage("");
                   }}
                   className={`rounded-xl border p-4 text-left transition ${otpMethod === "sms"
-                      ? "border-[#C9A348] bg-[#F4E9D2]"
-                      : "border-[#E7DDCB] bg-white"
+                    ? "border-[#C9A348] bg-[#F4E9D2]"
+                    : "border-[#E7DDCB] bg-white"
                     }`}
                 >
                   <Phone className="mb-2" size={20} />
@@ -611,9 +692,7 @@ export default function RegisterPage() {
                 Buat Password Baru
               </h3>
 
-              <label className={labelClass}>
-                Password Baru *
-              </label>
+              <label className={labelClass}>Password Baru *</label>
 
               <div className="relative mb-4">
                 <Lock
@@ -678,10 +757,12 @@ export default function RegisterPage() {
               </div>
 
               {confirmPassword && (
-                <p className={`mt-2 text-xs ${password === confirmPassword
+                <p
+                  className={`mt-2 text-xs ${password === confirmPassword
                     ? "text-green-600"
                     : "text-red-600"
-                  }`}>
+                    }`}
+                >
                   {password === confirmPassword
                     ? "Password cocok."
                     : "Konfirmasi password belum cocok."}
@@ -713,10 +794,7 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* ================================= */}
         {/* STEP 3 - IDENTITAS & KYC */}
-        {/* ================================= */}
-
         {step === 3 && (
           <div className="space-y-5">
             {/* NIK */}
@@ -749,30 +827,83 @@ export default function RegisterPage() {
                 Foto KTP (Maks. 5 MB) *
               </label>
 
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#E7DDCB] bg-[#FCFAF7] p-6 text-center transition hover:border-[#C9A348]">
-                <Upload size={28} className="mb-3 text-[#C9A348]" />
+              <div className="rounded-xl border-2 border-dashed border-[#E7DDCB] bg-[#FCFAF7] p-5 text-center">
+                {ktpPreview ? (
+                  <div className="space-y-4">
+                    <div className="overflow-hidden rounded-lg bg-white p-2">
+                      <img
+                        src={ktpPreview}
+                        alt="Preview Foto KTP"
+                        className="mx-auto max-h-64 w-full rounded-lg object-contain"
+                      />
+                    </div>
 
-                <span className="font-bold text-[#0B2A4A]">
-                  Unggah Foto KTP
-                </span>
+                    <div className="flex items-center justify-center gap-2 text-sm text-green-600">
+                      <CheckCircle2 size={17} />
+                      Foto KTP berhasil dipilih
+                    </div>
 
-                <span className="mt-2 text-xs text-gray-500">
-                  JPG, PNG, WebP maksimal 5 MB
-                </span>
+                    <p className="break-all text-xs text-gray-500">
+                      {renderFileName(ktpPhoto)}
+                    </p>
 
-                <span className="mt-2 text-xs text-[#0B2A4A]">
-                  {renderFileName(ktpPhoto)}
-                </span>
+                    <div className="flex flex-wrap justify-center gap-3">
+                      <label className="cursor-pointer rounded-xl bg-[#C9A348] px-4 py-3 text-sm font-bold text-[#0B2A4A]">
+                        Ganti Foto
 
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) =>
-                    setKtpPhoto(e.target.files?.[0] || null)
-                  }
-                />
-              </label>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleKtpChange(e.target.files?.[0] || null);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={removeKtpPhoto}
+                        className="rounded-xl border border-red-300 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <X size={16} /> Hapus Foto
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex cursor-pointer flex-col items-center justify-center p-5">
+                    <Upload
+                      size={30}
+                      className="mb-3 text-[#C9A348]"
+                    />
+
+                    <span className="font-bold text-[#0B2A4A]">
+                      Unggah Foto KTP
+                    </span>
+
+                    <span className="mt-2 text-xs text-gray-500">
+                      JPG, PNG, WebP maksimal 5 MB
+                    </span>
+
+                    <span className="mt-3 rounded-lg bg-[#F4E9D2] px-4 py-2 text-sm font-semibold text-[#0B2A4A]">
+                      Pilih Foto
+                    </span>
+
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        handleKtpChange(e.target.files?.[0] || null);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
 
             {/* SELFIE */}
@@ -782,37 +913,84 @@ export default function RegisterPage() {
               </label>
 
               <div className="rounded-xl border border-dashed border-[#E7DDCB] bg-[#FCFAF7] p-5 text-center">
-                <Camera
-                  size={30}
-                  className="mx-auto mb-3 text-[#C9A348]"
-                />
+                {selfiePreview ? (
+                  <div className="space-y-4">
+                    <div className="overflow-hidden rounded-lg bg-white p-2">
+                      <img
+                        src={selfiePreview}
+                        alt="Preview Foto Selfie"
+                        className="mx-auto max-h-64 w-full rounded-lg object-contain"
+                      />
+                    </div>
 
-                <p className="font-bold text-[#0B2A4A]">
-                  Ambil Foto Wajah
-                </p>
+                    <div className="flex items-center justify-center gap-2 text-sm text-green-600">
+                      <CheckCircle2 size={17} />
+                      Foto selfie berhasil dipilih
+                    </div>
 
-                <p className="mb-4 mt-2 text-xs text-gray-500">
-                  Pastikan pencahayaan cukup dan hadap lurus ke kamera depan.
-                </p>
+                    <p className="break-all text-xs text-gray-500">
+                      {renderFileName(selfie)}
+                    </p>
 
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#C9A348] px-4 py-3 text-sm font-bold text-[#0B2A4A]">
-                  <Camera size={17} />
-                  Buka Kamera / Unggah Selfie
+                    <div className="flex flex-wrap justify-center gap-3">
+                      <label className="cursor-pointer rounded-xl bg-[#C9A348] px-4 py-3 text-sm font-bold text-[#0B2A4A]">
+                        Ganti Foto
 
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="user"
-                    className="hidden"
-                    onChange={(e) =>
-                      setSelfie(e.target.files?.[0] || null)
-                    }
-                  />
-                </label>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          capture="user"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleSelfieChange(e.target.files?.[0] || null);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
 
-                <p className="mt-3 break-all text-xs text-gray-500">
-                  {renderFileName(selfie)}
-                </p>
+                      <button
+                        type="button"
+                        onClick={removeSelfiePhoto}
+                        className="rounded-xl border border-red-300 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <X size={16} /> Hapus Foto
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <Camera
+                      size={32}
+                      className="mx-auto mb-3 text-[#C9A348]"
+                    />
+
+                    <p className="font-bold text-[#0B2A4A]">
+                      Ambil Foto Wajah
+                    </p>
+
+                    <p className="mb-4 mt-2 text-xs text-gray-500">
+                      Pastikan pencahayaan cukup dan hadap lurus ke kamera depan.
+                    </p>
+
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#C9A348] px-4 py-3 text-sm font-bold text-[#0B2A4A] hover:bg-[#B68E36]">
+                      <Camera size={17} />
+                      Buka Kamera / Unggah Selfie
+
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="user"
+                        className="hidden"
+                        onChange={(e) => {
+                          handleSelfieChange(e.target.files?.[0] || null);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </>
+                )}
               </div>
             </div>
 

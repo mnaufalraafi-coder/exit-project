@@ -7,14 +7,14 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import AuthLayout from "./AuthLayout";
 import Input from "@/src/shared/components/Input";
 import Button from "@/src/shared/components/Button";
-import { authService } from "@/src/shared/services/authService";
+import { supabase } from "../../shared/services/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
 
-  // Form State
-  const [email, setEmail] = useState("wiji.sejati@email.com");
-  const [password, setPassword] = useState("Password123");
+  // Form State (dikosongkan agar tidak otomatis terisi akun demo lama)
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
 
   // UI States (4 States: default, loading, error, success)
@@ -36,15 +36,27 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const res = await authService.login(email, password);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password: password,
+      });
 
-      if (res.success) {
+      if (error) {
+        if (error.message.includes("Invalid login credentials")) {
+          setErrorMessage("Email atau password salah. Silakan periksa kembali.");
+        } else if (error.message.includes("Email not confirmed")) {
+          setErrorMessage("Email belum dikonfirmasi. Cek kotak masuk email Anda.");
+        } else {
+          setErrorMessage("Gagal masuk: " + error.message);
+        }
+        return;
+      }
+
+      if (data.user) {
         setSuccessMessage("Login berhasil! Mengalihkan ke Overview...");
         setTimeout(() => {
           router.push("/app/overview");
         }, 800);
-      } else {
-        setErrorMessage(res.error || "Email atau password belum sesuai. Periksa kembali.");
       }
     } catch {
       setErrorMessage("Terjadi kendala pada koneksi. Silakan coba lagi.");
